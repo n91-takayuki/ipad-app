@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8;
+  --fg: #1b2229;
+  --sub: #5a6672;
+  --line: #cdd5dc;
+  font: 18px/1.6 system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14181d; --fg: #e8edf1; --sub: #9aa7b3; --line: #36404a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+#app {
+  min-height: 100dvh;
+  max-width: 1100px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  /* ノッチやホームバーに重ならないようにする */
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+h1 { margin: 0; font-size: 28px; }
+dl { margin: 0; }
+dl div { display: flex; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+dt { width: 8em; flex: none; color: var(--sub); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+#pad {
+  flex: 1;
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  color: var(--sub);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
