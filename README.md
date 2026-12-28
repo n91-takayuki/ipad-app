@@ -1,6 +1,18 @@
-# iPad App
+# ぷにぷにタワー
 
-iPad のホーム画面から使う Web アプリ（PWA）。
+ハムスターの「ぷに」が、季節のスクイーズをジャンプでのぼる、iPad用のゲーム（PWA）。1人用。音はすべてプログラムで合成している。
+
+## ファイル
+| ファイル | 内容 |
+| --- | --- |
+| `src/courses.ts` | コースとスクイーズの絵・音・色。種類を増やすときはここ |
+| `src/sim.ts` | ジャンプの強さ、足場の間隔、点数、チェックポイント |
+| `src/sound.ts` | スクイーズの音 |
+| `src/hamster.ts` | ハムスターの絵 |
+| `src/game.ts` / `src/poke.ts` | 遊ぶ画面 / 終わりの画面の描画 |
+| `src/main.ts` / `index.html` / `src/style.css` | 画面の切りかえと操作ボタン |
+
+PCでは、矢印キーで移動、スペースでジャンプ。
 
 ## 公開の設定（最初に1回）
 Settings → Pages → Build and deployment → Source を **GitHub Actions** にする。

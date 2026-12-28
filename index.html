@@ -3,15 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-title" content="iPad App" />
-    <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#14181d" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="ぷにぷにタワー" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#ffb3c7" />
     <link rel="icon" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <title>iPad App</title>
+    <title>ぷにぷにタワー</title>
   </head>
-  <body>
-    <main id="app"></main>
+  <body data-screen="title">
+    <canvas id="view" aria-hidden="true"></canvas>
+
+    <main id="title" class="screen">
+      <h1 aria-label="ぷにぷにタワー">
+        <span style="--k: #ff6f86">ぷ</span><span style="--k: #ff9a3d">に</span><span style="--k: #eebb12">ぷ</span
+        ><span style="--k: #4fbf69">に</span><span style="--k: #35a9e6">タ</span><span style="--k: #5b7be8">ワ</span
+        ><span style="--k: #a274ea">ー</span>
+      </h1>
+      <section class="panel">
+        <h2>コースをえらんでね</h2>
+        <div class="courses"></div>
+      </section>
+      <button id="start" class="big" type="button">スタート</button>
+    </main>
+
+    <div id="hud">
+      <div class="top">
+        <button id="quit" class="pill" type="button">やめる</button>
+        <div class="meter">
+          <div id="bar"><b aria-hidden="true">🏁</b><canvas id="mark" width="88" height="88"></canvas></div>
+          <p id="dist">0m</p>
+        </div>
+        <div id="score" class="pill">0点</div>
+      </div>
+      <div id="stick" aria-label="移動"><div id="knob"></div></div>
+      <button id="jump" type="button">ジャンプ</button>
+    </div>
+
+    <div id="pause" hidden>
+      <div class="panel">
+        <h2>おわりにする？</h2>
+        <button id="resume" class="big" type="button">つづける</button>
+        <button id="stop" class="sub" type="button">やめる</button>
+      </div>
+    </div>
+
+    <section id="end" class="screen">
+      <h2 id="endTitle">おつかれさま！</h2>
+      <p id="final">0点</p>
+      <div class="panel">
+        <h2>コースをえらんでね</h2>
+        <div class="courses"></div>
+      </div>
+      <button id="again" class="big" type="button">もう一回</button>
+      <canvas id="poke" role="img" aria-label="指でツンツンされているハムスター"></canvas>
+      <button id="home" class="sub" type="button">はじめの画面へ</button>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
