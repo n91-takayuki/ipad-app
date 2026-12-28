@@ -1,5 +1,5 @@
 # このリポジトリについて
-iPad で使う PWA。Vite + TypeScript、フレームワークなし。開発も iPad から行う。
+iPad で使う PWA。Vite + TypeScript、フレームワークなし。開発は Windows 機、利用は家庭内の iPad。ストア配布はしない。
 
 - 変更後は `npm test` と `npm run build` を通す
 - `main` に入ると GitHub Actions が GitHub Pages へ自動公開する
