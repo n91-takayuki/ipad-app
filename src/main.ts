@@ -1,16 +1,21 @@
 import { registerSW } from 'virtual:pwa-register'
 import { COURSES, type Course } from './courses'
 import { Game } from './game'
-import { drawHamster } from './hamster'
-import { Poke } from './poke'
-import { squish, unlock } from './sound'
+import { Music } from './music'
+import { sleep, squish, unlock } from './sound'
 import './style.css'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 type Screen = 'title' | 'play' | 'end'
 
-const game = new Game($<HTMLCanvasElement>('view'))
-const poke = new Poke($<HTMLCanvasElement>('poke'))
+let game: Game
+try {
+  game = new Game($<HTMLCanvasElement>('view'))
+} catch (e) {
+  $('title').innerHTML = '<p class="panel">このブラウザでは3Dを表示できません。iPadOSを最新にして、もう一度ひらいてください。</p>'
+  throw e
+}
+const music = new Music()
 let screen: Screen = 'title'
 let course = COURSES[0]
 
@@ -23,24 +28,27 @@ function show(next: Screen) {
   if (next === 'end') {
     $('final').textContent = `${game.sim.score}点`
     $('endTitle').textContent = game.sim.done ? 'ゴール！' : 'おつかれさま！'
-    poke.show(course)
-  } else poke.hide()
+    game.showPoke($<HTMLCanvasElement>('poke'))
+  } else game.hidePoke()
 }
 
 function choose(c: Course) {
   course = c
   if (screen === 'title') game.setCourse(c)
-  poke.course = c
+  else game.pokeSeat(c)
   document.querySelectorAll<HTMLButtonElement>('.course').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === c.id)))
 }
 
 function play() {
   unlock()
+  music.height = 0
+  music.play(course.id)
   game.setCourse(course)
   show('play')
   game.start()
 }
 
+const pictures = game.pictures(304, 190)
 // コース選択表（はじまりと終わりの両方に置く）
 for (const box of document.querySelectorAll('.courses')) {
   for (const c of COURSES) {
@@ -49,17 +57,16 @@ for (const box of document.querySelectorAll('.courses')) {
     b.dataset.id = c.id
     b.type = 'button'
     const cv = document.createElement('canvas')
-    cv.width = 304
-    cv.height = 148
-    const x = cv.getContext('2d')!
-    x.scale(2, 2)
-    x.translate(76, 10)
-    c.squishies[0].draw(x)
+    const src = pictures[COURSES.indexOf(c)]
+    cv.width = src.width
+    cv.height = src.height
+    cv.getContext('2d')!.drawImage(src, 0, 0)
     b.append(cv, c.name)
     b.addEventListener('click', () => {
       unlock()
       choose(c)
-      squish(c.squishies[0].sound, 0.8)
+      music.play(c.id)
+      squish(c.items[0].sound, 0.8, 0, c.items[0].pitch)
     })
     box.append(b)
   }
@@ -84,21 +91,33 @@ $('resume').addEventListener('click', () => {
   game.paused = false
 })
 $('stop').addEventListener('click', () => show('end'))
-document.addEventListener('visibilitychange', () => document.hidden && openPause())
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) openPause()
+  sleep(document.hidden)
+})
+$('music').addEventListener('click', () => {
+  unlock()
+  const on = music.toggle()
+  $('music').setAttribute('aria-pressed', String(on))
+})
 
 game.onScore = (s) => ($('score').textContent = `${s}点`)
-game.onGoal = () => setTimeout(() => screen === 'play' && game.sim.done && show('end'), 1900)
+game.onLand = () => music.duck()
+game.onZone = (name) => {
+  const z = $('zone')
+  z.textContent = name
+  z.classList.remove('show')
+  void z.offsetWidth // アニメーションを最初からやり直す
+  z.classList.add('show')
+}
+game.onGoal = () => setTimeout(() => screen === 'play' && game.sim.done && show('end'), 2600)
 
 // 上のメーター
-const mark = $<HTMLCanvasElement>('mark')
-const mc = mark.getContext('2d')!
-mc.scale(2, 2)
-mc.translate(22, 42)
-mc.scale(0.6, 0.6)
-drawHamster(mc)
+$<HTMLCanvasElement>('mark').getContext('2d')!.drawImage(pictures[COURSES.length], 57, 0, 190, 190, 0, 0, 96, 96)
 const METER = 50
 setInterval(() => {
   if (screen !== 'play') return
+  music.height = game.progress
   $('bar').style.setProperty('--p', String(game.progress))
   $('dist').textContent = `${Math.max(0, Math.round(game.sim.y / METER))}m ／ ${Math.round(game.sim.goalY / METER)}m`
 }, 50)

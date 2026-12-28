@@ -34,13 +34,13 @@ h1 span { color: var(--k); -webkit-text-stroke: 0.2em #fff; paint-order: stroke 
 .panel h2 { margin: 0 0 12px; font-size: 22px; }
 .courses { display: grid; grid-template-columns: repeat(5, minmax(0, 156px)); justify-content: center; gap: 10px; }
 .course { min-width: 0; min-height: 112px; padding: 10px 8px; border-radius: 20px; background: #f7eef4; border: 4px solid transparent; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
-.course canvas { width: min(118px, 100%); height: auto; }
+.course canvas { width: min(136px, 100%); height: auto; }
 .course[aria-pressed='true'] { background: #fff; border-color: var(--pink); }
 .big { min-width: 260px; min-height: 76px; padding: 10px 44px; border-radius: 40px; background: var(--pink); color: #fff; font-size: 32px; font-weight: 900; box-shadow: 0 7px 0 #c9446a; }
 .big:active { transform: translateY(5px); box-shadow: 0 2px 0 #c9446a; }
 .sub { min-height: 52px; padding: 8px 26px; border-radius: 26px; background: #fff; font-size: 18px; }
 
-#end { background: rgba(255, 244, 249, 0.8); gap: clamp(8px, 1.8vh, 20px); }
+#end { background: rgba(255, 244, 249, 0.92); gap: clamp(8px, 1.8vh, 20px); }
 #endTitle { margin: 0; font-size: clamp(30px, 5vmin, 46px); font-weight: 900; }
 #final { margin: 0; font-size: 26px; }
 #poke { width: min(400px, 74vw, 58vh); aspect-ratio: 640 / 340; touch-action: none; cursor: pointer; }
@@ -83,3 +83,10 @@ h1 span { color: var(--k); -webkit-text-stroke: 0.2em #fff; paint-order: stroke 
   #stick { width: 132px; height: 132px; }
   #jump { width: 116px; height: 116px; font-size: 19px; }
 }
+
+#music { position: relative; width: 52px; padding: 0; font-size: 24px; }
+#music[aria-pressed='false'] { color: #a99bab; }
+#music[aria-pressed='false']::after { content: ''; position: absolute; left: 14px; top: 22px; width: 24px; height: 4px; border-radius: 2px; background: #a99bab; rotate: -40deg; }
+#zone { position: absolute; top: 19%; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; opacity: 0; color: #fff; font-size: clamp(28px, 5.4vmin, 50px); font-weight: 900; -webkit-text-stroke: 0.22em #e4487c; paint-order: stroke fill; }
+#zone.show { animation: zone 2.6s ease-out; }
+@keyframes zone { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: scale(1.06); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
