@@ -69,9 +69,17 @@ export function rng(seed: number): () => number {
 export const wrap = (d: number) => d - LAP * Math.round(d / LAP)
 
 /** feels は種類ごとの手ざわり。はねる・しずむのはやわらかい物、くずれるのはサクサクの物だけ */
-export function makeTower(seed: number, feels: Feel[]): Platform[] {
+export interface Plan {
+  zones: Zone[]
+  from: number // いちばん下のむずかしさ 0〜1
+  to: number // いちばん上のむずかしさ 0〜1
+  fresh?: number // 種類の先頭から何個を、どの区間にもかならず出すか
+}
+const FULL: Plan = { zones: ZONES, from: 0, to: 1 }
+
+export function makeTower(seed: number, feels: Feel[], plan = FULL): Platform[] {
   const r = rng(seed)
-  const n = SECTION * SECTIONS
+  const n = SECTION * plan.zones.length
   const make = (x: number, y: number, w: number, kind: number, trick: Trick, check: boolean): Platform => ({
     x, y, x0: x, y0: y, w, kind, trick, check,
     look: Math.floor(r() * 1000),
@@ -83,8 +91,8 @@ export function makeTower(seed: number, feels: Feel[]): Platform[] {
   let prev = { x: 0, y: 0, w: 120, trick: 'none' as Trick }
   const recent: number[] = []
   for (let i = 1; i <= n; i++) {
-    const t = i / n
-    const zone = ZONES[Math.floor((i - 1) / SECTION)]
+    const t = plan.from + (plan.to - plan.from) * (i / n)
+    const zone = plan.zones[Math.floor((i - 1) / SECTION)]
     const at = (i - 1) % SECTION
     const check = at === SECTION - 1
     const trick = check ? 'none' : zone.tricks[at]
@@ -110,6 +118,18 @@ export function makeTower(seed: number, feels: Feel[]): Platform[] {
     if (recent.length > 2) recent.shift()
     list.push(make(x, y, w, kind, trick, check))
     prev = { x, y, w, trick }
+  }
+  // 新しいなかまは、区間ごとに1回ずつ出てくる
+  for (let z = 0; z < plan.zones.length; z++) {
+    const slots = list.slice(z * SECTION + 1, (z + 1) * SECTION + 1)
+    const taken = new Set<Platform>()
+    for (let k = 0; k < (plan.fresh ?? 0); k++) {
+      const ok = slots.filter((p) => !taken.has(p) && (p.trick === 'crumble' ? feels[k] === 'crisp' : p.trick === 'bounce' || p.trick === 'sink' ? feels[k] === 'soft' : true))
+      const p = ok[Math.floor(r() * ok.length)]
+      if (!p) continue
+      p.kind = k
+      taken.add(p)
+    }
   }
   return list
 }

@@ -24,7 +24,41 @@
         <div class="courses"></div>
       </section>
       <button id="start" class="big" type="button">スタート</button>
+      <div class="row">
+        <button id="toStages" class="mode" type="button"><b>おたすけタワー</b><small>おもちゃ箱のスクイーズをたすけよう</small></button>
+        <button id="toBook" class="mode book" type="button"><b>ずかん <span id="bookCount"></span></b><small>たすけた子とぷにぷにあそぼう</small></button>
+      </div>
     </main>
+
+    <section id="stages" class="screen">
+      <div class="head"><button class="sub back" type="button">もどる</button><h2>おたすけタワー</h2></div>
+      <p class="lead">おもちゃ箱に入ったスクイーズをたすけよう。たすけた子は、つぎのステージから足場になってくれるよ。</p>
+      <div id="stageList"></div>
+      <button id="stagesBook" class="sub" type="button">ずかんを見る</button>
+    </section>
+
+    <section id="book" class="screen">
+      <div class="head"><button class="sub back" type="button">もどる</button><h2>ずかん</h2><p id="bookTotal" class="pill"></p></div>
+      <div id="bookList"></div>
+    </section>
+
+    <section id="touch" class="screen">
+      <div id="pad" aria-label="指でさわって遊ぶところ"></div>
+      <div class="head"><button id="touchBack" class="sub" type="button">ずかんへ</button><div id="touchName"><h2></h2><p></p></div><p id="taps" class="pill"></p></div>
+      <button id="prev" class="turn" type="button" aria-label="前のスクイーズ">‹</button>
+      <button id="next" class="turn" type="button" aria-label="次のスクイーズ">›</button>
+      <p id="tip">おす・ながおし・ひっぱる・2本指でもOK</p>
+    </section>
+
+    <section id="clear" class="screen">
+      <h2 id="clearTitle"></h2>
+      <div class="panel"><h2 id="clearText"></h2><div id="newFriends"></div></div>
+      <button id="nextStage" class="big" type="button">つぎのステージ</button>
+      <div class="row">
+        <button id="clearBook" class="sub" type="button">ずかんであそぶ</button>
+        <button id="clearList" class="sub" type="button">ステージをえらぶ</button>
+      </div>
+    </section>
 
     <div id="hud">
       <div class="top">
@@ -39,6 +73,7 @@
       <p id="zone" aria-live="polite"></p>
       <div id="stick" aria-label="移動"><div id="knob"></div></div>
       <button id="jump" type="button">ジャンプ</button>
+      <div id="tapper" hidden><p id="tapText"></p></div>
     </div>
 
     <div id="pause" hidden>

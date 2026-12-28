@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Course } from './courses'
 import { fxTexture } from './effects'
 import { ball, Kit, puff } from './kit'
-import { rng, SECTION, SECTIONS, type Platform } from './sim'
+import { rng, SECTION, type Platform } from './sim'
 
 export const TOWER_R = 262
 const PATTERNS = 5
@@ -102,14 +102,16 @@ export class World {
     this.props = []
     this.falling.material.map = fxTexture(course.falling, course.fallColor)
     this.falling.material.needsUpdate = true
-    const night = course.id === 'christmas' || course.id === 'halloween'
+    const season = course.season ?? course.id
+    const night = season === 'christmas' || season === 'halloween'
+    const sections = (tower.length - 1) / SECTION
     const r = rng(course.seed + 5)
 
     // 区間ごとに色ともようが変わるタワー
     const walls = Array.from({ length: PATTERNS }, (_, i) => wall(i, night))
     const trim = new THREE.MeshPhysicalMaterial({ color: course.trim, roughness: 0.35, clearcoat: 0.4 })
     trim.userData.own = true
-    for (let s = 0; s < SECTIONS; s++) {
+    for (let s = 0; s < sections; s++) {
       const y0 = s ? tower[s * SECTION].y0 : 0
       const y1 = tower[(s + 1) * SECTION].y0
       const h = y1 - y0

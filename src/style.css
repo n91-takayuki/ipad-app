@@ -90,3 +90,77 @@ h1 span { color: var(--k); -webkit-text-stroke: 0.2em #fff; paint-order: stroke 
 #zone { position: absolute; top: 19%; left: 0; right: 0; margin: 0; text-align: center; pointer-events: none; opacity: 0; color: #fff; font-size: clamp(28px, 5.4vmin, 50px); font-weight: 900; -webkit-text-stroke: 0.22em #e4487c; paint-order: stroke fill; }
 #zone.show { animation: zone 2.6s ease-out; }
 @keyframes zone { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: scale(1.06); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
+
+/* おたすけタワーとずかん */
+[data-screen='stages'] #stages, [data-screen='book'] #book, [data-screen='touch'] #touch, [data-screen='clear'] #clear { display: flex; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.mode { min-width: 250px; min-height: 70px; padding: 10px 24px; border-radius: 26px; background: #6a5ad8; color: #fff; box-shadow: 0 5px 0 #4a3bab; display: grid; gap: 2px; place-content: center; }
+.mode b { font-size: 21px; }
+.mode small { font-size: 13px; }
+.mode.book { background: #1f8f7a; box-shadow: 0 5px 0 #14695a; }
+.mode:active { transform: translateY(4px); box-shadow: none; }
+.head { width: min(1040px, 100%); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.head h2 { grid-column: 2; margin: 0; font-size: clamp(24px, 4.4vmin, 36px); font-weight: 900; text-align: center; }
+.head > :first-child { justify-self: start; }
+.head > :last-child:not(h2) { grid-column: 3; justify-self: end; margin: 0; }
+.sub { background: #fff; box-shadow: 0 3px 0 rgba(87, 51, 74, 0.18); }
+#stages { background: rgba(255, 240, 247, 0.72); }
+.lead { max-width: 640px; margin: 0; text-align: center; font-size: 17px; line-height: 1.6; }
+#stageList { width: min(820px, 100%); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.stage { --k: #ff8fb0; min-height: 112px; padding: 8px 4px; border-radius: 22px; background: #fff; border-bottom: 7px solid var(--k); display: grid; place-content: center; justify-items: center; gap: 2px; }
+.stage b { font-size: 32px; line-height: 1.1; }
+.stage span { font-size: 14px; }
+.stage i { color: #d23f6e; font-style: normal; font-size: 15px; letter-spacing: 3px; }
+.stage[data-season='summer'] { --k: #45b4e8; }
+.stage[data-season='halloween'] { --k: #9a6ad8; }
+.stage[data-season='christmas'] { --k: #4bab7c; }
+.stage[data-season='newyear'] { --k: #f0a030; }
+.stage:disabled { background: rgba(255, 255, 255, 0.55); color: #8d7889; cursor: default; }
+.stage:disabled i { visibility: hidden; }
+#book { justify-content: flex-start; background: #ffe9f1; }
+#book .head { position: sticky; top: 0; z-index: 1; padding: 6px 0 10px; background: #ffe9f1; }
+#bookTotal { background: #fff; }
+#bookList { width: min(1040px, 100%); }
+#bookList h3 { margin: 18px 0 10px; font-size: 20px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card { min-height: 158px; padding: 8px; border-radius: 20px; background: #fff; box-shadow: 0 4px 0 rgba(87, 51, 74, 0.14); display: grid; justify-items: center; align-content: start; gap: 3px; }
+.card:active { transform: translateY(3px); box-shadow: none; }
+.photo { width: 100%; max-width: 180px; aspect-ratio: 3 / 2; }
+.photo canvas { width: 100%; height: 100%; }
+.card b { font-size: 15px; line-height: 1.3; }
+.card small { padding: 2px 10px; border-radius: 10px; background: #ffe0ea; font-size: 13px; }
+.card.locked { background: rgba(255, 255, 255, 0.6); box-shadow: none; }
+.card.locked b { color: #8d7889; }
+.card.locked small { background: #efe3ec; }
+.card.no { animation: no 0.4s; }
+@keyframes no { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-4px); } }
+[data-screen='touch'] { background: #fff; }
+[data-screen='touch'] #view { background: radial-gradient(circle at 50% 46%, #ffffff 0%, #fff3f8 32%, #ffd9e8 100%); }
+#touch { justify-content: space-between; }
+#touch > :is(.head, #tip) { position: relative; }
+#pad { position: absolute; inset: 0; touch-action: none; }
+#touch .head { pointer-events: none; }
+#touch .head button { pointer-events: auto; }
+#touchName { grid-column: 2; text-align: center; }
+#touchName p { display: inline-block; margin: 6px 0 0; padding: 4px 16px; border-radius: 14px; background: #fff; font-size: 16px; }
+#taps { background: #fff; }
+#tip { margin: 0; padding: 8px 20px; border-radius: 20px; background: rgba(255, 255, 255, 0.8); font-size: 15px; pointer-events: none; }
+#touch .turn { position: absolute; top: 50%; width: 64px; height: 64px; margin-top: -32px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(87, 51, 74, 0.18); font-size: 36px; line-height: 1; }
+#prev { left: max(16px, env(safe-area-inset-left)); }
+#next { right: max(16px, env(safe-area-inset-right)); }
+#clear { background: #ffe9f1; }
+#clearTitle { margin: 0; font-size: clamp(32px, 6vmin, 52px); font-weight: 900; }
+#newFriends { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#newFriends figure { width: 200px; margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 17px; }
+#newFriends canvas { width: 100%; height: auto; }
+#newFriends span { font-size: 14px; }
+#tapper { position: absolute; inset: 0; display: grid; align-items: end; justify-items: center; padding-bottom: 9vh; touch-action: none; cursor: pointer; }
+#tapText { margin: 0; padding: 16px 34px; border-radius: 34px; background: #fff; color: #d23f6e; font-size: clamp(22px, 4.2vmin, 34px); font-weight: 900; box-shadow: 0 6px 0 rgba(87, 51, 74, 0.2); }
+#hud:has(#tapper:not([hidden])) :is(#stick, #jump, #zone) { visibility: hidden; }
+@media (max-width: 560px) {
+  #stageList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .card { min-height: 128px; }
+  #newFriends figure { width: 96px; font-size: 14px; }
+  #touch .turn { top: auto; bottom: 90px; }
+}

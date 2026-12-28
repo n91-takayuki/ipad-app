@@ -113,7 +113,7 @@ export class Effects {
     return s
   }
 
-  burst(at: THREE.Vector3, out: THREE.Vector3, kinds: Fx[], color: string, n: number, power = 1) {
+  burst(at: THREE.Vector3, out: THREE.Vector3, kinds: Fx[], color: string, n: number, power = 1, scale = 1) {
     if (this.bits.length > 170) return
     const side = new THREE.Vector3(out.z, 0, -out.x)
     kinds.forEach((kind, j) => {
@@ -124,27 +124,27 @@ export class Effects {
       for (let i = 0; i < count; i++) {
         const a = (i / count) * TAU + Math.random() * 0.5
         const s = this.sprite(fxTexture(kind, j ? '#ffffff' : color))
-        const r = 40 + Math.random() * 30
+        const r = (40 + Math.random() * 30) * scale
         s.position.copy(at).addScaledVector(side, Math.cos(a) * r).addScaledVector(out, Math.sin(a) * r * (Math.sin(a) > 0 ? 0.35 : 0.8))
         s.position.y += 4
         const sp = (130 + Math.random() * 120) * power
         const v = new THREE.Vector3().addScaledVector(side, Math.cos(a) * sp).addScaledVector(out, Math.sin(a) * sp * (Math.sin(a) > 0 ? 0.25 : 0.7))
         v.y = (float ? 90 : 190) * power * (0.6 + Math.random() * 0.7)
         const max = (float || flutter ? 1.15 : 0.75) * (0.8 + Math.random() * 0.4)
-        this.bits.push({ s, v, life: max, max, size: (kind === 'puff' ? 46 : kind === 'crumb' ? 17 : 29) * (0.7 + Math.random() * 0.6), spin: (Math.random() - 0.5) * 6, g: float ? -30 : flutter ? 170 : 620, wide: 1 })
+        this.bits.push({ s, v, life: max, max, size: (kind === 'puff' ? 46 : kind === 'crumb' ? 17 : 29) * (0.7 + Math.random() * 0.6) * scale, spin: (Math.random() - 0.5) * 6, g: float ? -30 : flutter ? 170 : 620, wide: 1 })
       }
     })
   }
 
-  word(at: THREE.Vector3, sound: SoundName, color: string) {
+  word(at: THREE.Vector3, sound: SoundName, color: string, size = 34) {
     const list = WORDS[sound]
-    this.text(at, list[Math.floor(Math.random() * list.length)], color, 34)
+    this.text(at, list[Math.floor(Math.random() * list.length)], color, size)
   }
 
   text(at: THREE.Vector3, text: string, color: string, size: number, life = 0.85) {
     const s = this.sprite(wordTexture(text, color))
     s.position.copy(at)
-    this.bits.push({ s, v: new THREE.Vector3(0, 70, 0), life, max: life, size, spin: 0, g: 40, wide: 320 / 96 })
+    this.bits.push({ s, v: new THREE.Vector3(0, size * 2, 0), life, max: life, size, spin: 0, g: size, wide: 320 / 96 })
   }
 
   ring(at: THREE.Vector3, color: string, size: number) {

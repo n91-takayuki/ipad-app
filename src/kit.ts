@@ -13,6 +13,16 @@ const V = THREE.Vector3
 /** 足もとのへこみ。すべてのスクイーズの材質で共有する (x, y, z, 深さ) */
 export const dent = { value: new THREE.Vector4(0, -1e6, 0, 0) }
 
+/** 図鑑で指を押しこんだ所。(x, y, z, 深さ) と、押す向き・広さ */
+export const pokes = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }
+export const pokeDirs = { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1, 36)) }
+
+let fine = 1
+/** 大きく見せるときは、面を細かくする */
+export function setFine(n: number) {
+  fine = n
+}
+
 const NOISE = `
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -33,10 +43,13 @@ function material(f: Finish): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, ...o[f] })
   m.onBeforeCompile = (s) => {
     s.uniforms.uDent = dent
+    s.uniforms.uPoke = pokes
+    s.uniforms.uPokeDir = pokeDirs
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uDent;varying vec3 vObj;')
+      .replace('#include <common>', '#include <common>\nuniform vec4 uDent;uniform vec4 uPoke[4];uniform vec4 uPokeDir[4];varying vec3 vObj;varying float vDent;')
       .replace('#include <project_vertex>', `
 vObj = position;
+vDent = 0.;
 vec4 dw = vec4(transformed, 1.);
 #ifdef USE_INSTANCING
 dw = instanceMatrix * dw;
@@ -46,6 +59,21 @@ vec2 away = dw.xz - uDent.xz;
 float dk = uDent.w * exp(-dot(away, away) / 1500.) * smoothstep(70., 0., uDent.y - dw.y) * step(dw.y - uDent.y, 26.);
 dw.y -= dk;
 dw.xz += away * dk * .012;
+if (uPoke[0].w + uPoke[1].w + uPoke[2].w + uPoke[3].w > .01) {
+  vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
+  for (int i = 0; i < 4; i++) {
+    vec3 q = dw.xyz - uPoke[i].xyz;
+    float r2 = uPokeDir[i].w * uPokeDir[i].w;
+    float d2 = dot(q, q);
+    // 押した所はへこみ、まわりは少しもり上がる
+    float hole = uPoke[i].w * exp(-d2 / r2);
+    float rise = uPoke[i].w * .34 * exp(-d2 / (r2 * 3.2));
+    dw.xyz += uPokeDir[i].xyz * (hole * 1.2 - rise);
+    wn = normalize(wn + 2. * q * (hole * 1.2 / r2 - rise / (r2 * 3.2)) * dot(wn, uPokeDir[i].xyz) * 1.35);
+    vDent += hole / 42.;
+  }
+  vNormal = normalize((viewMatrix * vec4(wn, 0.)).xyz);
+}
 vec4 mvPosition = viewMatrix * dw;
 gl_Position = projectionMatrix * mvPosition;`)
     let bump = ''
@@ -60,8 +88,8 @@ gl_Position = projectionMatrix * mvPosition;`)
       bump = 'vec3 bp=vObj*.9;normal=normalize(normal+(vec3(n3(bp),n3(bp+9.),n3(bp+21.))-.5)*.07);'
     }
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;${NOISE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${tint}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vObj;varying float vDent;${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${tint}\ndiffuseColor.rgb*=mix(vec3(1.),vec3(.66,.5,.56),clamp(vDent,0.,1.)*.75);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${bump}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float rim=1.-saturate(dot(normal,normalize(vViewPosition)));
@@ -79,6 +107,7 @@ export function finish(f: Finish) {
 
 /** まるみを変えられる立体。p=2 で球、大きいほど箱に近い。q は上から見た形のまるみ */
 export function puff(w: number, h: number, d: number, p = 2.6, q = p, seg = w > 60 ? 38 : w > 28 ? 20 : 12) {
+  seg = Math.round(seg * fine)
   const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7))
   const a = g.attributes.position
   const nn = g.attributes.normal
@@ -110,7 +139,7 @@ export function drum(r: number, h: number, bevel = 8, r2 = r) {
     pts.push(new THREE.Vector2(r - bevel + Math.cos(a) * bevel, h / 2 - bevel + Math.sin(a) * bevel))
   }
   pts.push(new THREE.Vector2(0, h / 2))
-  return new THREE.LatheGeometry(pts, r > 40 ? 48 : 22)
+  return new THREE.LatheGeometry(pts, Math.round((r > 40 ? 48 : 22) * fine))
 }
 
 /** 平らな形をふっくら厚くして、寝かせる。形の上方向が奥になる */

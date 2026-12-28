@@ -3,9 +3,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { COURSES, feelsOf, type Course } from './courses'
 import { Effects } from './effects'
 import { Hamster, makeFinger } from './hamster'
-import { cushion, dent, Kit, puff, shapes, type Mood } from './kit'
+import { ball, cushion, dent, Kit, puff, shapes, type Mood } from './kit'
 import { CRUMBLE_TIME, makeTower, RADIUS, RUN_V, SECTION, Sim, ZONES, type SimEvent } from './sim'
 import { bounceSound, chime, crumbleSound, fallSound, jumpSound, pokeSound, squish } from './sound'
+import type { Item } from './items'
+import { TouchPlay } from './touch'
 import { World } from './world'
 
 const STEP = 1 / 120
@@ -19,6 +21,18 @@ interface View {
   v: number
   wings: THREE.Object3D[]
   flag: THREE.Object3D | null
+  box: Box | null
+}
+
+/** おもちゃ箱 */
+interface Box {
+  group: THREE.Group
+  lid: THREE.Group
+  eyes: THREE.Group
+  item: Item
+  open: boolean
+  swing: number // ふたの開きぐあい
+  shake: number
 }
 
 export class Game {
@@ -30,6 +44,13 @@ export class Game {
   onZone: (name: string) => void = () => {}
   onGoal: () => void = () => {}
   onLand: () => void = () => {}
+  /** 箱の前についた / あと何回たたくか / 助けた / 続きへ */
+  onBox: (state: 'arrive' | 'hit' | 'free' | 'done', item: Item, left: number) => void = () => {}
+  /** 重い画面をうしろで描かないための休み */
+  rest = false
+  touch!: TouchPlay
+  private opening: { box: Box; left: number; t: number; free: THREE.Group | null; goal: boolean } | null = null
+  private zoom = 0
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private camera = new THREE.PerspectiveCamera(36, 1, 20, 12000)
@@ -74,6 +95,7 @@ export class Game {
     s.shadow.radius = 4
     this.scene.add(this.world.group, this.platforms, this.fx.group, this.ham.group, s, s.target, new THREE.HemisphereLight('#ffffff', '#ffd9e6', 1.05))
     this.ham.group.traverse((o) => (o.castShadow = true))
+    this.touch = new TouchPlay(env)
     this.resize()
     addEventListener('resize', () => this.resize())
     const loop = (now: number) => {
@@ -83,6 +105,54 @@ export class Game {
       requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)
+  }
+
+  private booth: { scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null
+  /** 図鑑やカードにのせる、スクイーズ1つの絵。shadow なら影だけ */
+  snap(item: Item, w: number, h: number, shadow = false) {
+    const r = this.renderer
+    if (!this.booth) {
+      const scene = new THREE.Scene()
+      scene.environment = this.scene.environment
+      scene.environmentIntensity = 0.6
+      const light = new THREE.DirectionalLight('#fff4e2', 2.4)
+      light.position.set(-120, 260, 240)
+      scene.add(light, new THREE.HemisphereLight('#ffffff', '#ffd9e6', 1.1))
+      const cam = new THREE.PerspectiveCamera(17, w / h, 10, 2000)
+      cam.position.set(0, 150, 540)
+      cam.lookAt(0, -24, 0)
+      this.booth = { scene, cam }
+    }
+    const k = new Kit()
+    item.build(k, 'smile')
+    const m = k.build()
+    this.booth.scene.add(m)
+    const q = 1 / this.ratio
+    r.setViewport(0, 0, w * q, h * q)
+    r.setScissor(0, 0, w * q, h * q)
+    r.setScissorTest(true)
+    r.setClearColor('#000000', 0)
+    const press = dent.value.w
+    dent.value.w = 0
+    r.render(this.booth.scene, this.booth.cam)
+    dent.value.w = press
+    r.setScissorTest(false)
+    r.setViewport(0, 0, innerWidth, innerHeight)
+    this.booth.scene.remove(m)
+    const v = document.createElement('canvas')
+    v.width = w
+    v.height = h
+    const c = v.getContext('2d')!
+    c.drawImage(r.domElement, 0, r.domElement.height - h, w, h, 0, 0, w, h)
+    if (shadow) {
+      // すきとおるゼリーも、影はこくする
+      for (let i = 0; i < 4; i++) c.drawImage(v, 0, 0)
+      c.globalCompositeOperation = 'source-in'
+      c.fillStyle = '#c3b4c4'
+      c.fillRect(0, 0, w, h)
+    }
+    m.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
+    return v
   }
 
   /** 選択ボタンと、メーターのハムスターの小さな絵 */
@@ -130,7 +200,7 @@ export class Game {
 
   setCourse(course: Course) {
     this.course = course
-    const tower = makeTower(course.seed, feelsOf(course))
+    const tower = makeTower(course.seed, feelsOf(course), course.plan)
     this.sim = new Sim(tower, (e) => this.handle(e))
     this.fx.clear()
     this.playing = false
@@ -138,7 +208,9 @@ export class Game {
     this.camY = 40
     this.lead = 0
     this.press = 0
-    if (this.built === course.id) {
+    this.zoom = 0
+    this.dropOpening()
+    if (this.built === course.id && !course.boxes) {
       for (const v of this.views) Object.assign(v, { s: 0, v: 0 })
       return
     }
@@ -154,7 +226,7 @@ export class Game {
     this.views = tower.map((p, i) => {
       const group = new THREE.Group()
       const body = new THREE.Group()
-      const view: View = { group, body, s: 0, v: 0, wings: [], flag: null }
+      const view: View = { group, body, s: 0, v: 0, wings: [], flag: null, box: null }
       this.platforms.add(group)
       if (!i) return view
       // 種類ごとに3つの表情。しずむ物はねむそう、くずれる物はびっくり
@@ -170,6 +242,8 @@ export class Game {
       if (p.trick === 'move') for (const s of [-1, 1]) view.wings.push(this.wing(group, s, p.w))
       if (p.trick === 'bounce') this.spring(group, u)
       if (p.check) view.flag = this.flag(group, p.w, i === tower.length - 1)
+      const inside = p.check ? course.boxes?.[i / SECTION - 1] : undefined
+      if (inside) view.box = this.toyBox(group, inside)
       return view
     })
   }
@@ -213,9 +287,126 @@ export class Game {
     ;(c.children[0] as THREE.Mesh).material = new THREE.MeshPhysicalMaterial({ color: '#b9b3c6', roughness: 0.5, clearcoat: 0.3 })
     c.position.y = 70
     pole.add(c)
-    pole.position.set(w / 2 - 34, 0, -34)
+    pole.position.set((this.course.boxes ? -1 : 1) * (w / 2 - 34), 0, -34)
     to.add(pole)
     return c
+  }
+
+  /** すきまから目がのぞく、おもちゃ箱 */
+  private toyBox(to: THREE.Group, inside: { item: Item; open: boolean }): Box {
+    const group = new THREE.Group()
+    const lid = new THREE.Group()
+    const k = new Kit()
+    const look = new Kit()
+    k.add(puff(92, 54, 66, 8), '#58b7ea', 'soft', { y: 27 })
+    k.add(puff(95, 9, 69, 8), '#ffd64f', 'gloss', { y: 7 })
+    k.add(puff(95, 7, 69, 8), '#ff86a8', 'gloss', { y: 47 })
+    k.add(puff(84, 5, 58, 8), '#33263f', 'baked', { y: 53 })
+    for (const s of [-1, 1]) {
+      k.add(puff(11, 60, 70, 8), '#ffd64f', 'gloss', { x: s * 36, y: 27 })
+      look.add(ball(5.4), '#ffffff', 'gloss', { x: s * 9, y: 55.5, z: 27, sz: 0.6 })
+      look.add(ball(3), '#3d211b', 'gloss', { x: s * 9 + 0.8, y: 55.5, z: 30, sz: 0.5 })
+    }
+    k.add(cushion(shapes.star(15), 9, 4), '#ffffff', 'gloss', { y: 27, z: 34, rx: Math.PI / 2 })
+    const eyes = look.build()
+    eyes.visible = !inside.open
+    group.add(k.build(), eyes)
+    const l = new Kit()
+    l.add(puff(97, 27, 71, 5, 7), '#ff6f96', 'soft', { y: 11, z: 35 })
+    for (const s of [-1, 1]) l.add(puff(12, 29, 73, 5, 7), '#ffd64f', 'gloss', { x: s * 36, y: 11, z: 35 })
+    l.add(cushion(shapes.heart(13), 10, 4), '#ffd64f', 'gloss', { y: 7, z: 71, rx: Math.PI / 2 })
+    lid.add(l.build())
+    lid.position.set(0, 58, -35)
+    group.add(lid)
+    group.position.set(52, 0, -30)
+    group.rotation.y = -0.18
+    to.add(group)
+    return { group, lid, eyes, item: inside.item, open: inside.open, swing: inside.open ? 1.9 : 0.07, shake: 0 }
+  }
+
+  private arrive(index: number, goal: boolean) {
+    const box = this.views[index].box
+    if (!box || box.open) return false
+    this.opening = { box, left: 3, t: 0, free: null, goal }
+    this.sim.dir = 0
+    this.sim.vx = 0
+    this.onBox('arrive', box.item, 3)
+    return true
+  }
+
+  /** 画面をタップして箱をたたく。3回であく */
+  hitBox() {
+    const o = this.opening
+    if (!o || this.paused || o.t < 0.25) return
+    if (o.free) {
+      if (o.t > 1.3) this.goOn()
+      return
+    }
+    o.left--
+    o.t = 0
+    o.box.shake = 1
+    const at = o.box.group.getWorldPosition(new THREE.Vector3())
+    const out = this.spot(this.sim.x, 0, 1)
+    at.y += 58
+    squish('poko', 0.9, 0, 0.9 + (3 - o.left) * 0.14)
+    this.fx.burst(at, out, ['star', 'spark'], '#ffd64f', 7, 0.8)
+    if (o.left > 0) return this.onBox('hit', o.box.item, o.left)
+    const { item } = o.box
+    o.box.open = true
+    o.box.eyes.visible = false
+    const k = new Kit()
+    item.build(k, 'happy')
+    o.free = k.build()
+    o.box.group.parent!.add(o.free)
+    chime(true)
+    squish(item.sound, 1, 0, item.pitch)
+    this.fx.burst(at, out, ['heart', 'confetti', ...item.fx], '#ff7fa6', 22, 1.5)
+    this.onBox('free', item, 0)
+  }
+
+  private goOn() {
+    const o = this.opening
+    if (!o) return
+    const at = o.free!.getWorldPosition(new THREE.Vector3())
+    this.fx.burst(at, this.spot(this.sim.x, 0, 1), ['star', 'heart'], o.box.item.color, 14, 1.1)
+    this.dropOpening()
+    this.onBox('done', o.box.item, 0)
+    if (o.goal) this.onGoal()
+  }
+
+  private dropOpening() {
+    const f = this.opening?.free
+    if (f) {
+      f.removeFromParent()
+      f.traverse((m) => (m as THREE.Mesh).geometry?.dispose())
+    }
+    this.opening = null
+  }
+
+  private moveBoxes(dt: number) {
+    const o = this.opening
+    for (const v of this.views) {
+      const b = v.box
+      if (!b || !v.group.visible) continue
+      b.shake = Math.max(0, b.shake - dt * 2.6)
+      const idle = b.open ? 0 : Math.max(0, Math.sin(this.time * 2.3)) ** 8 * 0.09
+      const want = b.open ? 1.9 : 0.07 + idle + b.shake * 0.28
+      b.swing += (want - b.swing) * (1 - Math.exp(-dt * (b.open ? 9 : 16)))
+      b.lid.rotation.x = -b.swing
+      b.group.rotation.z = Math.sin(this.time * 46) * (b.shake * 0.09 + idle * 0.22)
+      b.group.scale.set(1 + b.shake * 0.07, 1 - b.shake * 0.12, 1 + b.shake * 0.07)
+    }
+    if (!o) return
+    o.t += dt
+    if (!o.free) return
+    // 箱からとび出して、目の前でくるっと回る
+    const t = Math.min(1, o.t / 0.75)
+    const e = 1 - (1 - t) ** 3
+    const s = 0.25 + 0.62 * e
+    o.free.scale.setScalar(s * (1 + Math.sin(o.t * 6) * 0.025))
+    o.free.position.set(52 - 34 * e, 66 + Math.sin(t * Math.PI) * 74 + 76 * e, -30 + 62 * e)
+    o.free.rotation.y = (1 - e) * 9 + Math.sin(o.t * 2.4) * 0.22
+    if (o.t > 5) this.goOn()
   }
 
   start() {
@@ -223,7 +414,11 @@ export class Game {
     this.playing = true
     this.paused = false
     this.onScore(0)
-    this.onZone(ZONES[0].name)
+    this.onZone(this.zones[0].name)
+  }
+
+  private get zones() {
+    return this.course.plan?.zones ?? ZONES
   }
 
   /** 0〜1 */
@@ -238,6 +433,7 @@ export class Game {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.touch.resize(w / h)
   }
 
   /** タワーのまわりの長さと高さを、立体の位置にする */
@@ -283,11 +479,13 @@ export class Game {
       this.fx.burst(this.spot(p.x, p.y - 20), this.spot(p.x, 0, 1), ['crumb', 'puff'], this.course.items[p.kind].color, 18, 1.1)
     } else if (e.type === 'check') {
       chime(e.goal)
-      this.fx.text(at.clone().setY(s.y + 150), '+10', '#ff8a2a', 50, 1.5)
+      if (!this.course.boxes) this.fx.text(at.clone().setY(s.y + 150), '+10', '#ff8a2a', 50, 1.5)
       this.fx.burst(at.clone().setY(s.y + 40), out, ['star', 'confetti', 'heart'], '#ffd64f', 22, 1.5)
       this.onScore(s.score)
-      if (e.goal) this.onGoal()
-      else this.onZone(ZONES[e.index / SECTION].name)
+      const boxed = this.arrive(e.index, e.goal)
+      if (e.goal) {
+        if (!boxed) this.onGoal()
+      } else this.onZone(this.zones[e.index / SECTION].name)
     } else {
       fallSound()
       this.body.v = -4
@@ -295,7 +493,14 @@ export class Game {
   }
 
   private frame(dt: number) {
-    if (!this.course) return
+    if (this.touch.on) {
+      dent.value.w = 0
+      this.touch.update(dt)
+      this.renderer.setClearColor('#000000', 0)
+      this.renderer.render(this.touch.scene, this.touch.camera)
+      return
+    }
+    if (!this.course || this.rest) return
     this.watchSpeed(dt)
     if (!this.paused) {
       this.time += dt
@@ -324,7 +529,7 @@ export class Game {
 
   private tick() {
     const { sim } = this
-    if (this.playing && !sim.done) {
+    if (this.playing && !sim.done && !this.opening) {
       sim.step(STEP)
       if (sim.on !== null) this.walk += Math.abs(sim.vx) * STEP * 0.085
     }
@@ -351,13 +556,17 @@ export class Game {
     const home = this.playing ? sim.x : t * 46
     const homeY = this.playing ? sim.y : 420 + Math.sin(t * 0.22) * 160
     this.lead += ((this.playing ? sim.dir * 60 : 0) - this.lead) * (1 - Math.exp(-dt * 2.2))
-    this.camX += (home + this.lead - this.camX) * (1 - Math.exp(-dt * 7))
+    this.moveBoxes(dt)
+    this.zoom += ((this.opening ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 4))
+    if (this.opening) this.lead = 0
+    this.camX += (home + this.zoom * 24 + this.lead - this.camX) * (1 - Math.exp(-dt * 7))
     this.camY += (homeY - this.camY) * (1 - Math.exp(-dt * (sim.vy < -500 ? 10 : 5.5)))
     // たて長の画面では少し引いて、左右の足場が見えるようにする
     const far = camera.aspect < 1 ? 1080 + (1 - camera.aspect) * 1750 : 1080
-    camera.position.copy(this.spot(this.camX, this.camY + 360, RADIUS + far))
+    const near = far * (1 - 0.42 * this.zoom)
+    camera.position.copy(this.spot(this.camX, this.camY + 360 - 130 * this.zoom, RADIUS + near))
     const low = camera.aspect < 1 ? 60 : 0
-    camera.lookAt(this.spot(this.camX, this.camY + 30 - low, RADIUS * 0.75))
+    camera.lookAt(this.spot(this.camX, this.camY + 30 - low + 50 * this.zoom, RADIUS * 0.75))
     const fog = this.scene.fog as THREE.Fog
     fog.near = far + 1500
     fog.far = far + 6500
@@ -393,9 +602,9 @@ export class Game {
     this.ham.group.position.set(Math.sin(a) * RADIUS, y, Math.cos(a) * RADIUS)
     this.ham.group.rotation.y = a
     this.ham.pose({
-      turn: sim.done ? 0 : Math.max(-1, Math.min(1, sim.vx / RUN_V)) * 0.95,
+      turn: this.opening ? 0.35 : sim.done ? 0 : Math.max(-1, Math.min(1, sim.vx / RUN_V)) * 0.95,
       stretch: Math.max(-0.34, Math.min(0.26, this.body.s + (air ? Math.min(0.1, Math.abs(sim.vy) / 9000) : 0))) + (sim.done ? Math.abs(Math.sin(t * 7)) * 0.08 : Math.sin(t * 2.6) * 0.008),
-      walk: this.walk, air, vy: sim.vy, dt, happy: sim.done, lean: -sim.vx * 0.00022,
+      walk: this.walk, air, vy: sim.vy, dt, happy: sim.done || !!this.opening?.free, lean: -sim.vx * 0.00022,
     })
     if (sim.on) dent.value.set(Math.sin(a) * RADIUS, sim.y - 60 * (sim.tower[sim.on].w / 140) * Math.max(0, this.views[sim.on].s), Math.cos(a) * RADIUS, this.press)
     else dent.value.w = 0

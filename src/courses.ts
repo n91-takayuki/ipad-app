@@ -1,6 +1,6 @@
 import { cushion, cone, drum, Kit, puff, shapes, tube, warp, ball } from './kit'
 import { CHRISTMAS, HALLOWEEN, NEWYEAR, SPRING, SUMMER, type Fx, type Item } from './items'
-import type { Feel } from './sim'
+import type { Feel, Plan } from './sim'
 
 export interface Course {
   id: string
@@ -15,6 +15,10 @@ export interface Course {
   tree: (k: Kit) => void // 地面にならぶもの（原点が地面）
   prop: (k: Kit) => void // 空にうかぶもの
   items: Item[]
+  /** おたすけタワーのステージだけが持つ */
+  season?: string
+  plan?: Plan
+  boxes?: { item: Item; open: boolean }[]
 }
 
 const CRISP = new Set(['pari', 'saku', 'shari', 'koro'])

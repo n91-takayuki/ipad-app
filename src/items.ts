@@ -109,7 +109,7 @@ const donut = (dough: string, glaze: string, sprinkles: string[]): Maker => (k, 
     const lim = wave(v) + 31
     if (v.y < lim) v.y = lim - (lim - v.y) * 0.04
   })
-  k.add(g, glaze, 'gloss', { y: -31 })
+  k.body(g, glaze, 'gloss', { y: -31 })
   for (let i = 0; i < 34; i++) {
     const a = i * 2.4
     const r = 28 + ((i * 37) % 30)
